@@ -1,4 +1,4 @@
-// src/store/useStore.ts (Version corrigée avec logs détaillés)
+// src/store/useStore.ts (Version corrigée avec tracking de la catégorie)
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { 
@@ -43,6 +43,7 @@ const transformProduct = (product: SupabaseProductEnriched): Product => {
     price: product.price,
     priceType: typeof product.price,
     category: product.categories?.name || 'No category',
+    categorySlug: product.categories?.slug || 'No slug',
     imagesCount: product.product_images?.length || 0,
     firstImage: product.product_images?.[0]?.url || 'No image'
   });
@@ -57,6 +58,7 @@ const transformProduct = (product: SupabaseProductEnriched): Product => {
     image: product.product_images?.[0]?.url || fallbackImage,
     description: product.description || product.short_description || '',
     category: product.categories?.name || 'Uncategorized',
+    categorySlug: product.categories?.slug || 'uncategorized',
     inStock: product.in_stock,
     featured: product.featured || false
   };
@@ -66,6 +68,7 @@ const transformProduct = (product: SupabaseProductEnriched): Product => {
     name: transformed.name,
     price: transformed.price,
     category: transformed.category,
+    categorySlug: transformed.categorySlug,
     image: transformed.image.substring(0, 50) + '...'
   });
   
@@ -79,6 +82,7 @@ export interface Product {
   image: string;
   description: string;
   category: string;
+  categorySlug: string;  // AJOUTÉ: pour garder le slug
   inStock: boolean;
   featured?: boolean;
 }
@@ -105,6 +109,7 @@ interface Store {
   products: Product[];
   loading: boolean;
   error: string | null;
+  currentCategoryFilter: string | null;  // AJOUTÉ: pour tracker la catégorie actuelle
   setProducts: (products: Product[]) => void;
   fetchProducts: (categorySlug?: string, featured?: boolean) => Promise<void>;
   
@@ -141,6 +146,8 @@ export const useStore = create<Store>()(
       products: [],
       loading: false,
       error: null,
+      currentCategoryFilter: null,
+      
       setProducts: (products) => {
         console.log('📦 Store: Setting products:', products.length);
         set({ products });
@@ -149,13 +156,26 @@ export const useStore = create<Store>()(
       fetchProducts: async (categorySlug?: string, featured?: boolean) => {
         console.log('🏪 ===== STORE fetchProducts START =====');
         console.log('🔸 Parameters:', { categorySlug, featured });
+        
+        const currentState = get();
         console.log('🔸 Current store state:', {
-          productsCount: get().products.length,
-          loading: get().loading,
-          error: get().error
+          productsCount: currentState.products.length,
+          loading: currentState.loading,
+          currentCategoryFilter: currentState.currentCategoryFilter
         });
         
-        set({ loading: true, error: null });
+        // CRITICAL: Check if we're already loading the same category
+        const targetFilter = categorySlug || null;
+        if (currentState.loading && currentState.currentCategoryFilter === targetFilter) {
+          console.log('⏭️ Store: Already loading this category, skipping duplicate request');
+          return;
+        }
+        
+        set({ 
+          loading: true, 
+          error: null,
+          currentCategoryFilter: targetFilter
+        });
         
         try {
           console.log('📞 Store: Calling getProducts from supabase...');
@@ -170,13 +190,12 @@ export const useStore = create<Store>()(
             hasData: !!data,
             dataLength: data?.length || 0, 
             hasError: !!error,
-            errorMessage: error?.message || 'None',
-            firstProduct: data?.[0]?.name || 'None'
+            categoryFilterUsed: categorySlug || 'all'
           });
 
           if (error) {
             console.error('❌ Store: Error from getProducts:', error);
-            set({ error: error.message, loading: false });
+            set({ error: error.message, loading: false, currentCategoryFilter: null });
             return;
           }
           
@@ -191,11 +210,9 @@ export const useStore = create<Store>()(
           
           const transformedProducts = data.map((product, index) => {
             try {
-              console.log(`🔄 Store: Transforming product ${index + 1}/${data.length}`);
               return transformProduct(product);
             } catch (transformError) {
               console.warn(`⚠️ Store: Failed to transform product ${product.id}:`, transformError);
-              // Return a basic product structure as fallback
               return {
                 id: product.id,
                 name: product.name || 'Unknown Product',
@@ -203,6 +220,7 @@ export const useStore = create<Store>()(
                 image: 'https://images.pexels.com/photos/996329/pexels-photo-996329.jpeg',
                 description: product.description || '',
                 category: 'Uncategorized',
+                categorySlug: 'uncategorized',
                 inStock: product.in_stock ?? true,
                 featured: product.featured ?? false
               };
@@ -216,22 +234,15 @@ export const useStore = create<Store>()(
           console.log('📊 Store: Final results:', {
             originalCount: data.length,
             transformedCount: transformedProducts.length,
-            sampleProducts: transformedProducts.slice(0, 2).map(p => ({
-              name: p.name,
-              price: p.price,
-              category: p.category
-            }))
+            categoryFilter: categorySlug || 'all'
           });
           
           set({ products: transformedProducts, loading: false });
           
         } catch (error) {
           console.error('💥 Store: fetchProducts CATCH ERROR:', error);
-          console.error('💥 Store: Error type:', typeof error);
-          console.error('💥 Store: Error stack:', error instanceof Error ? error.stack : 'No stack');
-          
           const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-          set({ error: errorMessage, loading: false });
+          set({ error: errorMessage, loading: false, currentCategoryFilter: null });
         }
         
         console.log('🏪 ===== STORE fetchProducts END =====');
@@ -393,14 +404,22 @@ export const useStore = create<Store>()(
             
             // Determine category
             let categoryName = 'Uncategorized';
+            let categorySlug = 'uncategorized';
+            
             if (item.product.categories) {
               categoryName = typeof item.product.categories === 'string' 
                 ? item.product.categories 
                 : item.product.categories.name || 'Uncategorized';
+              categorySlug = typeof item.product.categories === 'object'
+                ? item.product.categories.slug || 'uncategorized'
+                : 'uncategorized';
             } else if (item.product.category) {
               categoryName = typeof item.product.category === 'string'
                 ? item.product.category
                 : item.product.category.name || 'Uncategorized';
+              categorySlug = typeof item.product.category === 'object'
+                ? item.product.category.slug || 'uncategorized'
+                : 'uncategorized';
             }
             
             const transformedItem = {
@@ -414,6 +433,7 @@ export const useStore = create<Store>()(
                 image: firstImage || 'https://images.pexels.com/photos/996329/pexels-photo-996329.jpeg',
                 description: item.product.description || item.product.short_description || '',
                 category: categoryName,
+                categorySlug: categorySlug,
                 inStock: item.product.in_stock ?? true,
                 featured: item.product.featured ?? false
               },
