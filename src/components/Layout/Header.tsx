@@ -142,11 +142,11 @@ export const Header: React.FC = () => {
                 Accessories
               </Link>
               <Link 
-                to="/sale" 
+                to="/shoes" 
                 className="text-gray-600 hover:text-black transition-colors"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Sale
+                Shoes
               </Link>
             </div>
           </motion.div>
