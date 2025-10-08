@@ -61,10 +61,10 @@ export const Header: React.FC = () => {
               Accessories
             </Link>
             <Link 
-              to="/sale" 
+              to="/shoes" 
               className="text-gray-600 hover:text-black transition-colors duration-200"
             >
-              Sale
+              Shoes
             </Link>
           </nav>
           
