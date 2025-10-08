@@ -8,7 +8,8 @@
     "dev": "nodemon src/app.js",
     "test": "jest",
     "lint": "eslint src/",
-    "lint:fix": "eslint src/ --fix"
+    "lint:fix": "eslint src/ --fix",
+    "render-build": "npm install"
   },
   "keywords": ["ecommerce", "api", "nodejs", "express", "supabase", "stripe"],
   "author": "Your Name",
