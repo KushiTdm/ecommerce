@@ -61,7 +61,7 @@ export const Header: React.FC = () => {
               Accessories
             </Link>
             <Link 
-              to="/shoes" 
+              to="/category/shoes" 
               className="text-gray-600 hover:text-black transition-colors duration-200"
             >
               Shoes
@@ -142,7 +142,7 @@ export const Header: React.FC = () => {
                 Accessories
               </Link>
               <Link 
-                to="/shoes" 
+                to="/category/shoes" 
                 className="text-gray-600 hover:text-black transition-colors"
                 onClick={() => setMobileMenuOpen(false)}
               >
