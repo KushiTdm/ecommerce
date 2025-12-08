@@ -1,3 +1,4 @@
+// src/pages/CartPage.tsx (Version sans authentification)
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -6,13 +7,7 @@ import { SEOHead } from '../components/SEO/SEOHead';
 import { useStore } from '../store/useStore';
 
 export const CartPage: React.FC = () => {
-  const { 
-    cart, 
-    updateQuantity, 
-    removeFromCart, 
-    clearCart,
-    user 
-  } = useStore();
+  const { cart, updateQuantity, removeFromCart, clearCart } = useStore();
 
   const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const shipping = subtotal > 100 ? 0 : 10;
@@ -202,7 +197,7 @@ export const CartPage: React.FC = () => {
               )}
               
               <Link
-                to={user ? "/checkout" : "/login?redirect=checkout"}
+                to="/checkout"
                 className="w-full bg-black text-white py-3 font-medium hover:bg-gray-800 transition-colors flex items-center justify-center space-x-2"
               >
                 <span>Proceed to Checkout</span>
@@ -210,7 +205,7 @@ export const CartPage: React.FC = () => {
               </Link>
               
               <p className="text-xs text-gray-500 text-center mt-4">
-                Secure checkout powered by industry-standard encryption
+                Secure checkout • No account required
               </p>
             </motion.div>
           </div>

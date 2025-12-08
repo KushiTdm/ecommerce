@@ -1,3 +1,4 @@
+// src/pages/CheckoutPage.tsx (Version sans authentification)
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -24,14 +25,14 @@ interface PaymentInfo {
 }
 
 export const CheckoutPage: React.FC = () => {
-  const { cart, user, clearCart } = useStore();
+  const { cart, clearCart } = useStore();
   const navigate = useNavigate();
   
   const [currentStep, setCurrentStep] = useState(1);
   const [shippingInfo, setShippingInfo] = useState<ShippingInfo>({
     firstName: '',
     lastName: '',
-    email: user?.email || '',
+    email: '',
     address: '',
     city: '',
     state: '',
@@ -50,15 +51,12 @@ export const CheckoutPage: React.FC = () => {
   const [orderComplete, setOrderComplete] = useState(false);
 
   useEffect(() => {
-    if (!user) {
-      navigate('/login?redirect=checkout');
-    }
     if (cart.length === 0 && !orderComplete) {
       navigate('/cart');
     }
-  }, [user, cart, navigate, orderComplete]);
+  }, [cart, navigate, orderComplete]);
 
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const shipping = subtotal > 100 ? 0 : 10;
   const tax = subtotal * 0.08;
   const total = subtotal + shipping + tax;
@@ -191,9 +189,7 @@ export const CheckoutPage: React.FC = () => {
                 <form onSubmit={handleShippingSubmit} className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        First Name
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">First Name</label>
                       <input
                         type="text"
                         required
@@ -203,9 +199,7 @@ export const CheckoutPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Last Name
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Last Name</label>
                       <input
                         type="text"
                         required
@@ -217,9 +211,7 @@ export const CheckoutPage: React.FC = () => {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Email
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
                     <input
                       type="email"
                       required
@@ -230,9 +222,7 @@ export const CheckoutPage: React.FC = () => {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Address
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
                     <input
                       type="text"
                       required
@@ -244,9 +234,7 @@ export const CheckoutPage: React.FC = () => {
                   
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        City
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">City</label>
                       <input
                         type="text"
                         required
@@ -256,9 +244,7 @@ export const CheckoutPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        State
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">State</label>
                       <input
                         type="text"
                         required
@@ -268,9 +254,7 @@ export const CheckoutPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        ZIP Code
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">ZIP Code</label>
                       <input
                         type="text"
                         required
@@ -304,9 +288,7 @@ export const CheckoutPage: React.FC = () => {
                 
                 <form onSubmit={handlePaymentSubmit} className="space-y-6">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Card Number
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Card Number</label>
                     <input
                       type="text"
                       required
@@ -319,9 +301,7 @@ export const CheckoutPage: React.FC = () => {
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Expiry Date
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Expiry Date</label>
                       <input
                         type="text"
                         required
@@ -332,9 +312,7 @@ export const CheckoutPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        CVV
-                      </label>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">CVV</label>
                       <input
                         type="text"
                         required
@@ -347,9 +325,7 @@ export const CheckoutPage: React.FC = () => {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Name on Card
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Name on Card</label>
                     <input
                       type="text"
                       required
@@ -393,15 +369,15 @@ export const CheckoutPage: React.FC = () => {
                 {cart.map((item) => (
                   <div key={item.id} className="flex items-center space-x-3">
                     <img
-                      src={item.image}
-                      alt={item.name}
+                      src={item.product.image}
+                      alt={item.product.name}
                       className="w-12 h-12 object-cover rounded"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-black truncate">{item.name}</p>
+                      <p className="text-sm font-medium text-black truncate">{item.product.name}</p>
                       <p className="text-xs text-gray-500">Qty: {item.quantity}</p>
                     </div>
-                    <p className="text-sm font-medium">${(item.price * item.quantity).toFixed(2)}</p>
+                    <p className="text-sm font-medium">${(item.product.price * item.quantity).toFixed(2)}</p>
                   </div>
                 ))}
               </div>

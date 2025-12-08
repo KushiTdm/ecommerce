@@ -1,3 +1,4 @@
+//src/components/Cart/CartSidebar.tsx
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Minus, Plus, ShoppingBag } from 'lucide-react';

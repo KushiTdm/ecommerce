@@ -1,16 +1,14 @@
+// src/components/Layout/Header.tsx (Version sans authentification)
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Search, Heart, ShoppingBag, Menu, X, User } from 'lucide-react';
+import { Search, Heart, ShoppingBag, Menu, X } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 
 export const Header: React.FC = () => {
   const { 
     cart, 
     wishlist, 
-    user, 
-    isCartOpen, 
-    setCartOpen, 
     isMobileMenuOpen, 
     setMobileMenuOpen 
   } = useStore();
@@ -66,22 +64,24 @@ export const Header: React.FC = () => {
             >
               Shoes
             </Link>
+            <Link 
+              to="/category/bags" 
+              className="text-gray-600 hover:text-black transition-colors duration-200"
+            >
+              Bags
+            </Link>
           </nav>
           
           {/* Right side icons */}
           <div className="flex items-center space-x-4">
-            {/* Search */}
-            <button className="p-2 hover:bg-gray-50 rounded-full transition-colors">
-              <Search size={20} />
-            </button>
-            
-            {/* User */}
-            <Link 
-              to={user ? "/account" : "/login"} 
+            {/* Search - Disabled for now */}
+            <button 
               className="p-2 hover:bg-gray-50 rounded-full transition-colors"
+              disabled
+              title="Search coming soon"
             >
-              <User size={20} />
-            </Link>
+              <Search size={20} className="text-gray-400" />
+            </button>
             
             {/* Wishlist */}
             <Link 
@@ -147,6 +147,13 @@ export const Header: React.FC = () => {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Shoes
+              </Link>
+              <Link 
+                to="/category/bags" 
+                className="text-gray-600 hover:text-black transition-colors"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Bags
               </Link>
             </div>
           </motion.div>

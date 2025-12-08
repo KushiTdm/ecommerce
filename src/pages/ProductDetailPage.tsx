@@ -1,23 +1,16 @@
+// src/pages/ProductDetailPage.tsx (Version statique)
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Heart, 
-  ShoppingBag, 
-  Star, 
-  ChevronLeft, 
-  ChevronRight,
-  Minus,
-  Plus,
-  Share2,
-  Truck,
-  Shield,
-  RotateCcw
+  Heart, ShoppingBag, Star, ChevronLeft, ChevronRight,
+  Minus, Plus, Share2, Truck, Shield, RotateCcw
 } from 'lucide-react';
 import { SEOHead } from '../components/SEO/SEOHead';
 import { ProductGrid } from '../components/Products/ProductGrid';
-import { useStore, Product } from '../store/useStore';
-import { getProduct, Product as SupabaseProduct, ProductImage, ProductVariant, Review } from '../lib/supabase';
+import { useStore } from '../store/useStore';
+import { getProductById, transformStaticProduct } from '../lib/staticData';
+import { StaticProduct } from '../data/products';
 
 export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -27,77 +20,62 @@ export const ProductDetailPage: React.FC = () => {
     addToWishlist, 
     removeFromWishlist, 
     wishlist,
-    loading,
     fetchProducts
   } = useStore();
   
-  const [product, setProduct] = useState<SupabaseProduct | null>(null);
-  const [productLoading, setProductLoading] = useState(true);
+  const [product, setProduct] = useState<StaticProduct | null>(null);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
+  const [selectedVariant, setSelectedVariant] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('description');
 
   useEffect(() => {
-    const fetchProduct = async () => {
-      if (!id) return;
+    if (id) {
+      const foundProduct = getProductById(id);
+      setProduct(foundProduct);
       
-      setProductLoading(true);
-      try {
-        const { data, error } = await getProduct(id);
-        if (error) throw error;
-        setProduct(data);
-      } catch (error) {
-        console.error('Error fetching product:', error);
-      } finally {
-        setProductLoading(false);
+      if (foundProduct) {
+        // Fetch related products from the same category
+        fetchProducts(foundProduct.categoryId.replace('cat-', ''));
       }
-    };
-
-    fetchProduct();
+    }
   }, [id]);
 
-  useEffect(() => {
-    if (product?.category) {
-      fetchProducts(product.category.slug);
-    }
-  }, [product, fetchProducts]);
+  if (!product) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
+          <p className="text-gray-500">Loading product...</p>
+        </div>
+      </div>
+    );
+  }
 
-  const productImages = product?.images || [];
-  const reviews = product?.reviews || [];
-  const variants = product?.variants || [];
-
-  const transformedProduct: Product | null = product ? {
-    id: product.id,
-    name: product.name,
-    price: product.price,
-    image: productImages[0]?.url || '',
-    description: product.description || product.short_description || '',
-    category: product.category?.name || '',
-    inStock: product.in_stock,
-    featured: product.featured
-  } : null;
-
-  const isInWishlist = transformedProduct ? wishlist.some(item => item.id === transformedProduct.id) : false;
+  const transformedProduct = transformStaticProduct(product);
+  const isInWishlist = wishlist.some(item => item.id === transformedProduct.id);
   const relatedProducts = products.filter(p => 
-    p.category === transformedProduct?.category && p.id !== transformedProduct?.id
+    p.category === transformedProduct.category && p.id !== transformedProduct.id
   ).slice(0, 4);
 
+  const productImages = product.images || [];
+  const reviews = product.reviews || [];
+  const variants = product.variants || [];
+  const averageRating = reviews.length > 0 
+    ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length 
+    : 0;
+
   const handleAddToCart = () => {
-    if (transformedProduct) {
-      for (let i = 0; i < quantity; i++) {
-        addToCart(transformedProduct, selectedVariant?.id);
-      }
+    for (let i = 0; i < quantity; i++) {
+      addToCart(transformedProduct, selectedVariant || undefined);
     }
   };
 
   const handleWishlistToggle = () => {
-    if (transformedProduct) {
-      if (isInWishlist) {
-        removeFromWishlist(transformedProduct.id);
-      } else {
-        addToWishlist(transformedProduct);
-      }
+    if (isInWishlist) {
+      removeFromWishlist(transformedProduct.id);
+    } else {
+      addToWishlist(transformedProduct);
     }
   };
 
@@ -113,19 +91,6 @@ export const ProductDetailPage: React.FC = () => {
     );
   };
 
-  if (productLoading || !product) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-gray-500">Loading product...</p>
-        </div>
-      </div>
-    );
-  }
-
-  const averageRating = reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length;
-
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -140,9 +105,9 @@ export const ProductDetailPage: React.FC = () => {
     },
     ...(reviews.length > 0 && {
       "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": averageRating,
-      "reviewCount": reviews.length
+        "@type": "AggregateRating",
+        "ratingValue": averageRating,
+        "reviewCount": reviews.length
       }
     })
   };
@@ -151,7 +116,7 @@ export const ProductDetailPage: React.FC = () => {
     <div className="min-h-screen">
       <SEOHead
         title={`${product.name} - Minimal Store`}
-        description={product.description || product.short_description || ''}
+        description={product.description}
         canonical={`https://minimal-store.com/product/${product.id}`}
         image={productImages[0]?.url}
         type="product"
@@ -175,78 +140,69 @@ export const ProductDetailPage: React.FC = () => {
           <div className="space-y-4">
             <div className="relative aspect-square overflow-hidden bg-gray-50 group">
               {productImages.length > 0 ? (
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={selectedImageIndex}
-                  src={productImages[selectedImageIndex]?.url}
-                  alt={productImages[selectedImageIndex]?.alt_text || `${product.name} - Image ${selectedImageIndex + 1}`}
-                  className="w-full h-full object-cover"
-                  initial={{ opacity: 0, scale: 1.05 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ duration: 0.3 }}
-                />
-              </AnimatePresence>
+                <AnimatePresence mode="wait">
+                  <motion.img
+                    key={selectedImageIndex}
+                    src={productImages[selectedImageIndex]?.url}
+                    alt={productImages[selectedImageIndex]?.altText || product.name}
+                    className="w-full h-full object-cover"
+                    initial={{ opacity: 0, scale: 1.05 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ duration: 0.3 }}
+                  />
+                </AnimatePresence>
               ) : (
                 <div className="w-full h-full bg-gray-200 flex items-center justify-center">
                   <span className="text-gray-400">No image available</span>
                 </div>
               )}
               
-              {/* Navigation Arrows */}
               {productImages.length > 1 && (
                 <>
-              <button
-                onClick={prevImage}
-                className="absolute left-4 top-1/2 -translate-y-1/2 bg-white bg-opacity-80 hover:bg-opacity-100 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                <ChevronLeft size={20} />
-              </button>
-              <button
-                onClick={nextImage}
-                className="absolute right-4 top-1/2 -translate-y-1/2 bg-white bg-opacity-80 hover:bg-opacity-100 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                <ChevronRight size={20} />
-              </button>
+                  <button
+                    onClick={prevImage}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 bg-white bg-opacity-80 hover:bg-opacity-100 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <ChevronLeft size={20} />
+                  </button>
+                  <button
+                    onClick={nextImage}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 bg-white bg-opacity-80 hover:bg-opacity-100 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <ChevronRight size={20} />
+                  </button>
                 </>
               )}
             </div>
 
-            {/* Thumbnail Gallery with Scroll Snap */}
             {productImages.length > 1 && (
-            <div className="flex space-x-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide">
-              {productImages.map((image, index) => (
-                <button
-                  key={index}
-                  onClick={() => setSelectedImageIndex(index)}
-                  className={`flex-shrink-0 w-20 h-20 snap-start ${
-                    selectedImageIndex === index ? 'ring-2 ring-black' : ''
-                  }`}
-                >
-                  <img
-                    src={image.url}
-                    alt={image.alt_text || `Thumbnail ${index + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
+              <div className="flex space-x-2 overflow-x-auto">
+                {productImages.map((image, index) => (
+                  <button
+                    key={index}
+                    onClick={() => setSelectedImageIndex(index)}
+                    className={`flex-shrink-0 w-20 h-20 ${
+                      selectedImageIndex === index ? 'ring-2 ring-black' : ''
+                    }`}
+                  >
+                    <img
+                      src={image.url}
+                      alt={image.altText}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 
           {/* Product Information */}
           <div className="space-y-6">
             <div>
-              <motion.h1 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-3xl font-bold text-black mb-2"
-              >
-                {product.name}
-              </motion.h1>
-              <div className="flex items-center space-x-4 mb-4">
-                {reviews.length > 0 && (
-                <div className="flex items-center space-x-1">
+              <h1 className="text-3xl font-bold text-black mb-2">{product.name}</h1>
+              {reviews.length > 0 && (
+                <div className="flex items-center space-x-1 mb-4">
                   {[...Array(5)].map((_, i) => (
                     <Star
                       key={i}
@@ -254,47 +210,39 @@ export const ProductDetailPage: React.FC = () => {
                       className={i < Math.floor(averageRating) ? 'fill-black text-black' : 'text-gray-300'}
                     />
                   ))}
-                  <span className="text-sm text-gray-500 ml-2">
-                    ({reviews.length} reviews)
-                  </span>
+                  <span className="text-sm text-gray-500 ml-2">({reviews.length} reviews)</span>
                 </div>
-                )}
-              </div>
-              <motion.p 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="text-2xl font-semibold text-black"
-              >
+              )}
+              <p className="text-2xl font-semibold text-black">
                 ${product.price}
-                {product.compare_price && product.compare_price > product.price && (
+                {product.comparePrice && product.comparePrice > product.price && (
                   <span className="text-lg text-gray-500 line-through ml-2">
-                    ${product.compare_price}
+                    ${product.comparePrice}
                   </span>
                 )}
-              </motion.p>
+              </p>
             </div>
 
             {/* Variants */}
             {variants.length > 0 && (
-            <div className="space-y-3">
-              <h3 className="font-medium">{variants[0]?.name || 'Options'}</h3>
-              <div className="flex space-x-2">
-                {variants.map((variant) => (
-                  <button
-                    key={variant.id}
-                    onClick={() => setSelectedVariant(variant)}
-                    className={`px-4 py-2 border transition-colors ${
-                      selectedVariant?.id === variant.id
-                        ? 'border-black bg-black text-white'
-                        : 'border-gray-300 hover:border-black'
-                    }`}
-                  >
-                    {variant.value}
-                  </button>
-                ))}
+              <div className="space-y-3">
+                <h3 className="font-medium">{variants[0]?.name || 'Options'}</h3>
+                <div className="flex flex-wrap gap-2">
+                  {variants.map((variant) => (
+                    <button
+                      key={variant.id}
+                      onClick={() => setSelectedVariant(variant.id)}
+                      className={`px-4 py-2 border transition-colors ${
+                        selectedVariant === variant.id
+                          ? 'border-black bg-black text-white'
+                          : 'border-gray-300 hover:border-black'
+                      }`}
+                    >
+                      {variant.value}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
             )}
 
             {/* Quantity */}
@@ -319,16 +267,14 @@ export const ProductDetailPage: React.FC = () => {
 
             {/* Actions */}
             <div className="space-y-4">
-              <motion.button
+              <button
                 onClick={handleAddToCart}
-                disabled={!product.in_stock}
+                disabled={!product.inStock}
                 className="w-full bg-black text-white py-3 font-medium hover:bg-gray-800 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
               >
                 <ShoppingBag size={20} />
-                <span>{product.in_stock ? 'Add to Cart' : 'Out of Stock'}</span>
-              </motion.button>
+                <span>{product.inStock ? 'Add to Cart' : 'Out of Stock'}</span>
+              </button>
               
               <div className="flex space-x-3">
                 <button
@@ -397,15 +343,7 @@ export const ProductDetailPage: React.FC = () => {
                   exit={{ opacity: 0, y: -20 }}
                   className="prose max-w-none"
                 >
-                  <p className="text-gray-600 leading-relaxed">
-                    {product.description || product.short_description}
-                  </p>
-                  <p className="text-gray-600 leading-relaxed mt-4">
-                    Crafted with attention to detail and made from premium materials, 
-                    this piece represents the perfect balance of style and functionality. 
-                    Our commitment to quality ensures that each item is built to last, 
-                    making it a valuable addition to your wardrobe.
-                  </p>
+                  <p className="text-gray-600 leading-relaxed">{product.description}</p>
                 </motion.div>
               )}
 
@@ -418,12 +356,12 @@ export const ProductDetailPage: React.FC = () => {
                   className="space-y-6"
                 >
                   {reviews.length === 0 ? (
-                    <p className="text-gray-500 text-center py-8">No reviews yet. Be the first to review this product!</p>
+                    <p className="text-gray-500 text-center py-8">No reviews yet. Be the first to review!</p>
                   ) : (
                     reviews.map((review) => (
                       <div key={review.id} className="border-b border-gray-100 pb-6">
                         <div className="flex items-center space-x-4 mb-2">
-                          <span className="font-medium">{review.profiles?.full_name || 'Anonymous'}</span>
+                          <span className="font-medium">{review.userName}</span>
                           <div className="flex items-center space-x-1">
                             {[...Array(5)].map((_, i) => (
                               <Star
@@ -434,12 +372,10 @@ export const ProductDetailPage: React.FC = () => {
                             ))}
                           </div>
                           <span className="text-sm text-gray-500">
-                            {new Date(review.created_at).toLocaleDateString()}
+                            {new Date(review.createdAt).toLocaleDateString()}
                           </span>
                         </div>
-                        {review.title && (
-                          <h4 className="font-medium mb-1">{review.title}</h4>
-                        )}
+                        {review.title && <h4 className="font-medium mb-1">{review.title}</h4>}
                         <p className="text-gray-600">{review.comment}</p>
                       </div>
                     ))

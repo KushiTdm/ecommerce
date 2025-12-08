@@ -1,4 +1,4 @@
-// src/pages/HomePage.tsx
+// src/pages/HomePage.tsx (Version statique)
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
@@ -12,8 +12,7 @@ export const HomePage: React.FC = () => {
 
   useEffect(() => {
     fetchProducts(undefined, true); // Fetch featured products
-  }, [fetchProducts]);
-  
+  }, []);
 
   const featuredProducts = products.filter(p => p.featured).slice(0, 4);
 
@@ -86,10 +85,10 @@ export const HomePage: React.FC = () => {
             <p className="text-gray-500">Loading products...</p>
           </div>
         ) : (
-        <ProductGrid 
-          products={featuredProducts} 
-          title="Featured Products"
-        />
+          <ProductGrid 
+            products={featuredProducts} 
+            title="Featured Products"
+          />
         )}
         
         <div className="text-center mt-12">

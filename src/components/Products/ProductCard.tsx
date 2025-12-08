@@ -1,3 +1,4 @@
+//src/components/Products/ProductCard.tsx
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
